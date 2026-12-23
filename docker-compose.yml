@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fde_p1_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-fde_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fde_local_pass_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-retail_orders}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fde_user} -d ${POSTGRES_DB:-retail_orders}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build: .
+    container_name: fde_p1_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # 关键实战知识点：在容器内部，localhost 是 API 容器自己，连不到 Postgres！
+      # 必须用 Docker Compose 里的服务名 "postgres" 当主机名。
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fde_user}:${POSTGRES_PASSWORD:-fde_local_pass_change_me}@postgres:5432/${POSTGRES_DB:-retail_orders}
+      API_KEY: ${API_KEY:-dev-secret-key-change-me}
+    ports:
+      - "8000:8000"
+
+volumes:
+  pg_data:
